@@ -1,0 +1,43 @@
+name: Build the PSP game
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    container: ghcr.io/pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with the PSP SDK
+        run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled
+          if-no-files-found: error
+          path: |
+            EBOOT.PBP
+            SpaceIsKey.prx
+
+  package:
+    needs: compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled
+          path: build
+      - name: Pack the disc image and the memory stick folder
+        run: |
+          sudo apt-get update && sudo apt-get install -y genisoimage
+          python3 tools/make_iso.py --prx build/SpaceIsKey.prx --pbp build/EBOOT.PBP --icon ICON0.PNG --assets assets --out SpaceIsKey.iso --zip SpaceIsKey-memory-stick.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpaceIsKey-ISO
+          path: SpaceIsKey.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpaceIsKey-memory-stick-folder
+          path: SpaceIsKey-memory-stick.zip
